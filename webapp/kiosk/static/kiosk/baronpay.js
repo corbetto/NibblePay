@@ -136,6 +136,15 @@ function getCookie(name) {
     return cookieValue;
 }
 
+// Ensure card scanning input stays focused
+function ensureInputFocus() {
+    const hiddenInput = $("#hidden-input");
+    // Use setTimeout to ensure this runs after any DOM updates
+    setTimeout(() => {
+        hiddenInput.focus();
+    }, 10);
+}
+
 // Re-render the cart and checkout information
 function updateCart(current_cart) {
     let cart_list = "";
@@ -169,6 +178,9 @@ function updateCart(current_cart) {
     
     // Update total price
     $("#total-price").text(current_cart.total_price);
+
+    // Ensure input focus after DOM updates
+    ensureInputFocus();
 }
 
 function showNotification(notification_text, is_error = false) {
@@ -178,7 +190,10 @@ function showNotification(notification_text, is_error = false) {
     if (is_error) {
         notification.addClass("notification-error");
     }
-    notification.fadeIn(350).delay(2500).fadeOut(350);
+    notification.fadeIn(350).delay(2500).fadeOut(350, function() {
+        // Ensure input focus is restored after notification disappears
+        ensureInputFocus();
+    });
 }
 
 function exportData() {
@@ -199,6 +214,8 @@ function exportData() {
             document.body.removeChild(a);
             
             showNotification("Data exported successfully!");
+            // Ensure input focus after download
+            setTimeout(ensureInputFocus, 500);
         },
         error: function(xhr) {
             let errorMsg = "Export failed";
@@ -313,7 +330,7 @@ $(document).ready(function() {
                     current_cart = createEmptyCart();
                     updateCart(current_cart);
                     // Ensure input stays focused for next card scan
-                    setTimeout(() => $("#hidden-input").focus(), 100);
+                    ensureInputFocus();
                 }
             },
             error: (error) => {
@@ -345,7 +362,7 @@ $(document).ready(function() {
                     current_cart = createEmptyCart();
                     updateCart(current_cart);
                     // Ensure input stays focused for next card scan
-                    $("#hidden-input").focus();
+                    ensureInputFocus();
                 }
             },
             error: (error) => {
@@ -378,20 +395,22 @@ $(document).ready(function() {
     // Cosntantly refocus the hidden text input for scanning cards
     let inputTimer;
     function focusHiddenInput() {
-        const hiddenInput = $("#hidden-input");
-        if (!hiddenInput.is(":focus")) {
-            hiddenInput.focus();
-        }
+        ensureInputFocus();
     }
     // More frequent focus checks for better responsiveness
     setInterval(focusHiddenInput, 200);
     focusHiddenInput();
 
+    // Ensure focus is restored when window regains focus
+    $(window).on('focus', function() {
+        ensureInputFocus();
+    });
+
     // Set the cart's card number if we get 8 or 14 characters
     $("#hidden-input").on("input", function() {
         clearTimeout(inputTimer);
         inputTimer = setTimeout(() => {
-            let inputValue = $(this).val();
+            let inputValue = $(this).val().trim();
             if (inputValue.length === 8 || inputValue.length === 14) {
         
                 // Let the API know we got a valid card number
@@ -400,25 +419,34 @@ $(document).ready(function() {
                     type: "POST",
                     dataType: "json",
                     headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
-                    data: JSON.stringify({ 'cart_id': current_cart.id, 'card_number': inputValue, 'next': '/admin.' }),
+                    data: JSON.stringify({ 'cart_id': current_cart.id, 'card_number': inputValue }),
                     success: (data) => {
                         if (data.error) {
-                            showNotification("Card scan error", true);
+                            showNotification("Card scan error: " + data.error, true);
+                            // Clear input on error
+                            $(this).val("");
+                            // Restore focus
+                            ensureInputFocus();
                         } else {
                             current_cart = data;
                             updateCart(current_cart);
                             AudioManager.playCardScanSound();
-                            // Ensure input stays focused for additional scans if needed
-                            setTimeout(() => $("#hidden-input").focus(), 100);
+                            // Clear input immediately after successful scan
+                            $(this).val("");
+                            // Ensure input stays focused
+                            ensureInputFocus();
                         }
                     },
                     error: (error) => {
                         showNotification("Card scan failed", true);
+                        // Clear input on error
+                        $(this).val("");
+                        // Restore focus
+                        ensureInputFocus();
                     }
                 });
 
             }
-            $(this).val(""); // Clear the input field after logging
         }, 200);
     });
 
