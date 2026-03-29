@@ -148,31 +148,26 @@ function ensureInputFocus() {
 // Re-render the cart and checkout information
 function updateCart(current_cart) {
     let cart_list = "";
-    console.log(current_cart)
 
     // Make Checkout button interactable or not
+    const finishBtn = $("#finish-btn");
     if (current_cart.card_number === "") {
-        $("#finish-btn").removeClass("checkout-button")
-        $("#finish-btn").addClass("finish-button")
-        $("#finish-btn").addClass("pulse")
-        $("#finish-btn").html("Scan Card")
+        finishBtn.removeClass("bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl cursor-pointer checkout-button")
+                 .addClass("bg-gray-400 text-gray-600 cursor-not-allowed")
+                 .html("Scan Card");
     } else {
-        $("#finish-btn").addClass("checkout-button")
-        $("#finish-btn").removeClass("pulse")
-        $("#finish-btn").removeClass("finish-button")
-        $("#finish-btn").html("Checkout")
+        finishBtn.addClass("bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl cursor-pointer checkout-button")
+                 .removeClass("bg-gray-400 text-gray-600 cursor-not-allowed")
+                 .html("Checkout");
     }
 
     // Show items in the cart
     current_cart.cart_items.forEach(item => {
-        let money_color = "money-color"
-        if (item.discount_text !== "") {
-            money_color ="money-color-sale"
-        }
-        cart_list += `<li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><span class="${money_color}">$${item.price}</span> - ${item.name}</span>
-                        <button class="delete-item" data-cart-item-id="${item.id}" >X</button>
-                        </li>`;
+        let money_color = item.discount_text ? "text-orange-500" : "text-green-600";
+        cart_list += `<li class="flex justify-between items-center p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <span class="text-lg"><span class="${money_color} font-semibold">$${item.price}</span> - ${item.name}</span>
+                        <button class="delete-item bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md font-medium transition-colors duration-200" data-cart-item-id="${item.id}">×</button>
+                      </li>`;
     });
     $("#cart-list").html(cart_list);
     
@@ -186,14 +181,18 @@ function updateCart(current_cart) {
 function showNotification(notification_text, is_error = false) {
     const notification = $("#checkout-notification");
     notification.html(notification_text);
-    notification.removeClass("notification-error");
+    notification.removeClass("bg-green-500 bg-red-500");
     if (is_error) {
-        notification.addClass("notification-error");
+        notification.addClass("bg-red-500");
+    } else {
+        notification.addClass("bg-green-500");
     }
-    notification.fadeIn(350).delay(2500).fadeOut(350, function() {
+    notification.removeClass("opacity-0").addClass("opacity-100");
+    setTimeout(() => {
+        notification.removeClass("opacity-100").addClass("opacity-0");
         // Ensure input focus is restored after notification disappears
         ensureInputFocus();
-    });
+    }, 2500);
 }
 
 function exportData() {
@@ -207,7 +206,7 @@ function exportData() {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'baronpay_export.csv';
+            a.download = 'cleanpay_export.csv';
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
@@ -233,8 +232,8 @@ function exportData() {
 // Adjust product card font size on load and when resizing
 function adjustH5FontSize() {
     document.querySelectorAll(".product-card h5").forEach(h5 => {
-        let parentWidth = h5.clientWidth;
-        let fontSize = 38; // Start with the default font size
+        let parentWidth = h5.parentElement.clientWidth - 32; // Account for padding
+        let fontSize = 18; // Start with Tailwind's lg size
         h5.style.fontSize = fontSize + "px";
         h5.style.whiteSpace = "nowrap"; // Ensure single-line text
 
@@ -248,7 +247,7 @@ function adjustH5FontSize() {
         document.body.appendChild(span);
 
         // Reduce font size until text fits within the parent width
-        while (span.offsetWidth > parentWidth && fontSize > 10) {
+        while (span.offsetWidth > parentWidth && fontSize > 12) {
             fontSize--;
             span.style.fontSize = fontSize + "px";
             h5.style.fontSize = fontSize + "px";

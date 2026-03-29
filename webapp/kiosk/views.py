@@ -163,7 +163,7 @@ def export_data(request):
             
             # Create HTTP response
             response = HttpResponse(output.getvalue(), content_type='text/csv')
-            response['Content-Disposition'] = 'attachment; filename="baronpay_export.csv"'
+            response['Content-Disposition'] = 'attachment; filename="cleanpay_export.csv"'
             
             # After successful export, delete completed carts and their items
             cart_ids = list(carts.values_list('id', flat=True))

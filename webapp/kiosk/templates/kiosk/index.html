@@ -4,64 +4,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BaronPay</title>
-    <link href="{% static 'kiosk/bootstrap.min.css' %}" rel="stylesheet">
+    <title>CleanPay</title>
+    <link href="{% static 'css/dist/styles.css' %}" rel="stylesheet">
     <link href="{% static 'kiosk/baronpay.css' %}" rel="stylesheet">
-    <script src="{% static 'kiosk/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'kiosk/jquery-3.6.0.min.js' %}"></script>
     <script src="{% static 'kiosk/baronpay.js' %}"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#64748b',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        dark: '#1f2937',
+                        darker: '#111827',
+                    }
+                }
+            }
+        }
+    </script>
 </head>
 <body>
     <!-- Hidden text input -->
-    <input type="text" id="hidden-input" class="hidden-input" autocomplete="off">
+    <input type="text" id="hidden-input" class="hidden-input fixed -z-10 opacity-0">
 
     <!-- Hidden admin/export button area -->
-    <button id="hidden-admin-button" style="position: fixed; bottom: 10px; left: 10px; width: 50px; height: 50px; opacity: 1; border: 2px solid red; background: rgba(255,0,0,0.2); cursor: pointer;" title="Admin (scan card first)"></button>
-    <button id="hidden-export-button" style="position: fixed; bottom: 70px; left: 10px; width: 50px; height: 50px; opacity: 1; border: 2px solid blue; background: rgba(0,0,255,0.2); cursor: pointer;" title="Export Data"></button>
-    <form id="admin-login-form" action="/admin/login/" method="POST" style="display: none;">
+    <button id="hidden-admin-button" class="fixed bottom-2 left-2 w-12 h-12 opacity-0"></button>
+    <button id="hidden-export-button" class="fixed bottom-14 left-2 w-12 h-12 opacity-0"></button>
+    <form id="admin-login-form" action="/admin/login/" method="POST" class="hidden">
         <input type="hidden" name="csrfmiddlewaretoken" id="csrf-token">
         <input type="hidden" name="username" id="admin-username">
         <input type="hidden" name="password" id="admin-password">
         <input type="hidden" name="next" value="/admin">
     </form>
 
-    <!-- Products -->
-    <div class="container py-4 main-content ">
-        <div class="row product-list" id="product-list">
-            {% for product in product_list %}
-            <div class="col-md-3 mb-3">
-                <div class="card product-card p-2" data-product-id="{{ product.id }}">
-                    {% if product.discount_text != "" %}
-                    <div class="discount-sticker">{{ product.discount_text }}</div>
-                    {% endif %}
-                    {% with 'kiosk/'|add:product.thumbnail_file as product_thumbnail_path %}
-                    <img src="{% static product_thumbnail_path %}">
-                    {% endwith %}
-                    <h5>{{ product.name }}</h5>
-                    <p><span class="money-color{% if product.discount_text != "" %} money-color-sale{% endif %}">${{ product.price }}</span></p>
+    <!-- Main Content -->
+    <div class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex">
+        <!-- Products Section -->
+        <div class="flex-1 p-8">
+            <div class="max-w-6xl mx-auto">
+                <h1 class="text-4xl font-bold text-white text-center mb-8">CleanPay</h1>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="product-list">
+                    {% for product in product_list %}
+                    <div class="product-card bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:scale-105 overflow-hidden relative" data-product-id="{{ product.id }}">
+                        {% if product.discount_text %}
+                        <div class="absolute top-0 right-0 bg-red-500 text-white px-3 py-1 rounded-bl-lg font-semibold text-sm z-10">
+                            {{ product.discount_text }}
+                        </div>
+                        {% endif %}
+                        <div class="aspect-square overflow-hidden">
+                            <img src="{% static 'kiosk/'|add:product.thumbnail_file %}" alt="{{ product.name }}" class="w-full h-full object-cover">
+                        </div>
+                        <div class="p-4">
+                            <h5 class="text-lg font-semibold text-gray-800 mb-2">{{ product.name }}</h5>
+                            <p class="text-xl font-bold {% if product.discount_text %}text-orange-500{% else %}text-green-600{% endif %}">
+                                ${{ product.price }}
+                            </p>
+                        </div>
+                    </div>
+                    {% endfor %}
                 </div>
             </div>
-            {% endfor %}
+        </div>
+
+        <!-- Cart Sidebar -->
+        <div class="w-96 bg-white shadow-2xl flex flex-col">
+            <!-- Cart Header -->
+            <div class="p-6 border-b border-gray-200">
+                <h2 class="text-2xl font-bold text-gray-800">Your Cart</h2>
+            </div>
+
+            <!-- Cart Items -->
+            <div class="flex-1 overflow-y-auto p-4">
+                <ul class="space-y-3" id="cart-list">
+                    <!-- Cart items will appear here -->
+                </ul>
+            </div>
+
+            <!-- Cart Footer -->
+            <div class="p-6 border-t border-gray-200 space-y-4">
+                <!-- Total -->
+                <div class="flex justify-between items-center">
+                    <span class="text-xl font-semibold text-gray-700">Total:</span>
+                    <span class="text-2xl font-bold text-green-600">$<span id="total-price">0.00</span></span>
+                </div>
+
+                <!-- Buttons -->
+                <div class="space-y-3">
+                    <button class="w-full py-4 px-6 rounded-lg font-semibold text-lg transition-all duration-200
+                        {% if current_cart.card_number %}bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl{% else %}bg-gray-400 text-gray-600 cursor-not-allowed{% endif %}"
+                        id="finish-btn">
+                        {% if current_cart.card_number %}Checkout{% else %}Scan Card{% endif %}
+                    </button>
+                    <button class="w-full py-3 px-6 rounded-lg font-semibold text-lg bg-red-500 hover:bg-red-600 text-white transition-all duration-200 shadow-lg hover:shadow-xl" id="cancel-btn">
+                        Cancel
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Cart -->
-    <div class="cart-container">
-        <ul class="list-group mb-3" id="cart-list">
-            <!-- Cart items will appear here -->
-        </ul>
-        <br>
-        <h5>Total: $<span id="total-price">0.00</span></h5>
-        <div class="checkout-container">
-            <button class="btn finish-button scan-button w-100 pulse" id="finish-btn">Scan Card</button>
-        </div>
-        <div class="cart-buttons">
-            <button class="btn btn-danger w-100" id="cancel-btn">Cancel</button>
-        </div>
+    <!-- Notification -->
+    <div id="checkout-notification" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-green-500 text-white px-8 py-4 rounded-lg shadow-2xl text-2xl font-bold opacity-0 pointer-events-none transition-opacity duration-300 z-50">
     </div>
 
-    <!-- Resuable notification popup -->
-    <div id="checkout-notification" class="notification"></div>
-{% csrf_token %}
+    {% csrf_token %}
 </body>
 </html>

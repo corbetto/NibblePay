@@ -53,9 +53,9 @@ admin.site.register(CartItem, CartItemAdmin)
 
 # Custom Admin Views
 class KioskAdminSite(admin.AdminSite):
-    site_header = 'BaronPay Administration'
-    site_title = 'BaronPay Admin'
-    index_title = 'BaronPay Admin'
+    site_header = 'CleanPay Administration'
+    site_title = 'CleanPay Admin'
+    index_title = 'CleanPay Admin'
 
     def get_urls(self):
         urls = super().get_urls()
