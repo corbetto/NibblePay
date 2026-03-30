@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -32,16 +33,20 @@ class Card(models.Model):
     alias_required = models.BooleanField(default=False, blank=True)
     datetime_created = models.DateTimeField("Date Created", auto_now_add=True, blank=True)
     last_scanned = models.DateTimeField("Last Scanned", blank=True, null=True)
+    balance = models.DecimalField(max_digits=8, decimal_places=2, default=0.00)
+    last_billed_date = models.DateTimeField("Last Billed", blank=True, null=True)
 
     def __str__(self):
         alias_text = "" if self.alias == "" else " '%s'" % (self.alias)
-        return ("(%s) %s%s, created: %s, last_scanned: %s") % (self.id, self.card_number, alias_text, nice_time_format(self.datetime_created), nice_time_format(self.last_scanned))
+        return ("(%s) %s%s, balance: $%s, created: %s, last_scanned: %s") % (self.id, self.card_number, alias_text, self.balance, nice_time_format(self.datetime_created), nice_time_format(self.last_scanned))
 
 class Cart(models.Model):
     card = models.ForeignKey(Card, on_delete=models.CASCADE, blank=True, null=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True)
     datetime_created = models.DateTimeField("Date Created", auto_now_add=True, blank=True)
     datetime_completed = models.DateTimeField("Date Completed", blank=True, null=True)
     completion_status = models.CharField(max_length=64, default='')
+    billed = models.BooleanField(default=False)
 
     def __str__(self):
 
@@ -49,11 +54,12 @@ class Cart(models.Model):
 
         # The cart can be None, need to lint this
         card_number = "[No Card]" if self.card is None else self.card.card_number
+        user_name = "No User" if self.user is None else self.user.username
 
         # Get a list of items assocaited with this cart
         cart_items = [item.product.name for item in list(CartItem.objects.filter(cart=self, removed=False))]
         
-        return ("(%s) %s, created: %s, %s%s, status: %s, Items: %s") % (self.id, card_number, completed_text, nice_time_format(self.datetime_completed), nice_time_format(self.datetime_created), self.completion_status, cart_items)
+        return ("(%s) %s (user: %s), created: %s, %s%s, status: %s, Items: %s") % (self.id, card_number, user_name, completed_text, nice_time_format(self.datetime_completed), nice_time_format(self.datetime_created), self.completion_status, cart_items)
 
 class CartItem(models.Model):
     cart = models.ForeignKey(Cart, on_delete=models.CASCADE)

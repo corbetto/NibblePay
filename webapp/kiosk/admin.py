@@ -1,10 +1,13 @@
 from django.contrib import admin
 from django.urls import reverse, path
 from django.utils.html import format_html
-from django.shortcuts import render
+from django.shortcuts import render, redirect
+from django.http import HttpResponse
 from django.db.models import Sum, Count
 from collections import defaultdict
 from datetime import datetime
+import csv
+from io import StringIO
 from .models import Product, Card, Cart, CartItem
 
 class ProductAdmin(admin.ModelAdmin):
@@ -12,25 +15,85 @@ class ProductAdmin(admin.ModelAdmin):
 admin.site.register(Product, ProductAdmin)
 
 class CardAdmin(admin.ModelAdmin):
-    list_display = ('id', 'card_number', 'alias', 'alias_required', 'datetime_created', 'last_scanned')
+    list_display = ('id', 'card_number', 'alias', 'balance', 'alias_required', 'datetime_created', 'last_scanned')
 admin.site.register(Card, CardAdmin)
 
 class CartAdmin(admin.ModelAdmin):
-    list_display = ('id', 'card_number', 'datetime_created', 'datetime_completed', 'sold', 'completion_status', 'total', 'items')
+    list_display = ('id', 'card_number', 'user_name', 'datetime_created', 'datetime_completed', 'sold', 'completion_status', 'total', 'items')
+    actions = ['export_selected_transactions', 'export_full_database']
+    
+    def user_name(self, obj):
+        return obj.user.username if obj.user else 'No User'
+    user_name.short_description = 'User'
+    
     def items(self, obj):
         return [item.product.name for item in list(CartItem.objects.filter(cart=obj, removed=False))]
+    
     def total(self, obj):
         return "$%s" % (sum([cart_item.price for cart_item in list(CartItem.objects.filter(cart=obj, removed=False))]))
+    
     def sold(self, obj):
         if obj.completion_status == 'complete':
             return True
         return False
     sold.boolean = True
+    
     def card_number(self, obj):
         if obj.card is not None:
             link = reverse("admin:kiosk_card_change", args=[obj.card.id])
             return format_html('<a href="{}">{}</a>', link, obj.card.card_number)
         return "[No Card]"
+    
+    def export_selected_transactions(self, request, queryset):
+        """Export selected transactions to CSV"""
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(['Transaction ID', 'Card Number', 'User', 'Product Name', 'Price', 'Status', 'Date Created', 'Date Completed'])
+        
+        for cart in queryset:
+            cart_items = CartItem.objects.filter(cart=cart, removed=False)
+            for item in cart_items:
+                writer.writerow([
+                    cart.id,
+                    cart.card.card_number if cart.card else 'No Card',
+                    cart.user.username if cart.user else '',
+                    item.product.name,
+                    item.price,
+                    cart.completion_status,
+                    cart.datetime_created.strftime("%Y-%m-%d %H:%M:%S"),
+                    cart.datetime_completed.strftime("%Y-%m-%d %H:%M:%S") if cart.datetime_completed else ''
+                ])
+        
+        response = HttpResponse(output.getvalue(), content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="cleanpay_selected_export.csv"'
+        return response
+    export_selected_transactions.short_description = "Export selected transactions to CSV"
+    
+    def export_full_database(self, request, queryset):
+        """Export entire database to CSV"""
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(['Transaction ID', 'Card Number', 'User', 'Product Name', 'Price', 'Status', 'Date Created', 'Date Completed'])
+        
+        all_carts = Cart.objects.all().select_related('card', 'user')
+        for cart in all_carts:
+            cart_items = CartItem.objects.filter(cart=cart, removed=False)
+            for item in cart_items:
+                writer.writerow([
+                    cart.id,
+                    cart.card.card_number if cart.card else 'No Card',
+                    cart.user.username if cart.user else '',
+                    item.product.name,
+                    item.price,
+                    cart.completion_status,
+                    cart.datetime_created.strftime("%Y-%m-%d %H:%M:%S"),
+                    cart.datetime_completed.strftime("%Y-%m-%d %H:%M:%S") if cart.datetime_completed else ''
+                ])
+        
+        response = HttpResponse(output.getvalue(), content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="cleanpay_full_export.csv"'
+        return response
+    export_full_database.short_description = "Export entire database to CSV"
 admin.site.register(Cart, CartAdmin)
 
 class CartItemAdmin(admin.ModelAdmin):

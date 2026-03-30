@@ -92,6 +92,12 @@
                     <span class="text-2xl font-bold text-green-600">$<span id="total-price">0.00</span></span>
                 </div>
 
+                <!-- Balance Display -->
+                <div class="flex justify-between items-center" id="balance-display" style="display: none;">
+                    <span class="text-lg font-semibold text-gray-700">Card Balance:</span>
+                    <span class="text-xl font-bold text-blue-600">$<span id="card-balance">0.00</span></span>
+                </div>
+
                 <!-- Buttons -->
                 <div class="space-y-3">
                     <button class="w-full py-4 px-6 rounded-lg font-semibold text-lg transition-all duration-200
@@ -101,6 +107,21 @@
                     </button>
                     <button class="w-full py-3 px-6 rounded-lg font-semibold text-lg bg-red-500 hover:bg-red-600 text-white transition-all duration-200 shadow-lg hover:shadow-xl" id="cancel-btn">
                         Cancel
+                    </button>
+                </div>
+
+                <!-- Payment Section -->
+                <div class="space-y-2" id="payment-section" style="display: none;">
+                    <label class="block text-sm font-medium text-gray-700">Payment Amount:</label>
+                    <div class="flex space-x-2">
+                        <input type="number" id="payment-amount" step="0.01" min="0" placeholder="0.00" 
+                               class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <button class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors duration-200" id="payment-btn">
+                            Pay Amount
+                        </button>
+                    </div>
+                    <button class="w-full py-2 px-4 bg-green-600 hover:bg-green-700 text-white rounded-md font-medium transition-colors duration-200" id="pay-balance-btn">
+                        Pay Full Balance ($<span id="full-balance-amount">0.00</span>)
                     </button>
                 </div>
             </div>

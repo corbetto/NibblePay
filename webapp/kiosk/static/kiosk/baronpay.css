@@ -49,6 +49,20 @@
     border-radius: 3px;
 }
 
+/* Payment section alignment */
+#payment-amount {
+    height: 2.625rem; /* Match button height */
+}
+
+#payment-btn {
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.625rem; /* Explicit height for consistent alignment */
+    line-height: 1;
+}
+
 #cart-list::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }

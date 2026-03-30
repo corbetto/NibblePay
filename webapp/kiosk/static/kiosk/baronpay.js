@@ -136,9 +136,16 @@ function getCookie(name) {
     return cookieValue;
 }
 
-// Ensure card scanning input stays focused
+// Ensure card scanning input stays focused (but don't interfere with other inputs)
 function ensureInputFocus() {
     const hiddenInput = $("#hidden-input");
+    const activeElement = document.activeElement;
+    
+    // Don't force focus if user is typing in another input field
+    if (activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA') && activeElement !== hiddenInput[0]) {
+        return;
+    }
+    
     // Use setTimeout to ensure this runs after any DOM updates
     setTimeout(() => {
         hiddenInput.focus();
@@ -159,6 +166,21 @@ function updateCart(current_cart) {
         finishBtn.addClass("bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl cursor-pointer checkout-button")
                  .removeClass("bg-gray-400 text-gray-600 cursor-not-allowed")
                  .html("Checkout");
+    }
+
+    // Show/hide balance and payment section based on card scan
+    if (current_cart.card_number !== "") {
+        $("#balance-display").show();
+        $("#payment-section").show();
+        const balance = parseFloat(current_cart.balance || 0);
+        $("#card-balance").text(balance.toFixed(2));
+        $("#full-balance-amount").text(balance.toFixed(2));
+    } else {
+        $("#balance-display").hide();
+        $("#payment-section").hide();
+        $("#card-balance").text("0.00");
+        $("#full-balance-amount").text("0.00");
+        $("#payment-amount").val("");
     }
 
     // Show items in the cart
@@ -338,6 +360,44 @@ $(document).ready(function() {
         });
     });
 
+    // Export data
+    $("#export-btn").click(function() {
+        $.ajax({
+            url: "export_data",
+            type: "POST",
+            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
+            success: (data) => {
+                showNotification("Export started. Download will begin.");
+                // Trigger download via fetch
+                fetch("export_data", {
+                    method: "POST",
+                    headers: {
+                        "X-CSRFToken": getCookie("csrftoken"),
+                        "X-Requested-With": "XMLHttpRequest"
+                    }
+                })
+                .then(response => response.blob())
+                .then(blob => {
+                    const a = document.createElement('a');
+                    const url = window.URL.createObjectURL(blob);
+                    a.href = url;
+                    a.download = 'cleanpay_export.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    // Reset cart after export
+                    current_cart = createEmptyCart();
+                    updateCart(current_cart);
+                    ensureInputFocus();
+                });
+            },
+            error: (error) => {
+                showNotification("Export failed", true);
+            }
+        });
+    });
+
     // Finish the checkout
     $("#finish-btn").click(function() {
 
@@ -391,13 +451,120 @@ $(document).ready(function() {
         exportData();
     });
 
-    // Cosntantly refocus the hidden text input for scanning cards
+    // Payment functionality
+    $("#payment-btn").click(function() {
+        const paymentAmount = parseFloat($("#payment-amount").val());
+        const cardNumber = (current_cart.card_number || "").trim();
+
+        if (!cardNumber) {
+            showNotification("Please scan a card first", true);
+            return;
+        }
+
+        if (!paymentAmount || paymentAmount <= 0) {
+            showNotification("Please enter a valid payment amount", true);
+            return;
+        }
+
+        $.ajax({
+            url: "add_payment",
+            type: "POST",
+            dataType: "json",
+            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
+            data: JSON.stringify({ 'card_number': cardNumber, 'payment_amount': paymentAmount }),
+            success: (data) => {
+                if (data.error) {
+                    showNotification("Payment error: " + data.error, true);
+                } else {
+                    showNotification(`Payment of $${data.payment_applied} applied! Balance: $${data.old_balance || '0.00'} → $${data.new_balance}`);
+                    // Update the balance display with proper formatting
+                    $("#card-balance").text(parseFloat(data.new_balance).toFixed(2));
+                    $("#full-balance-amount").text(parseFloat(data.new_balance).toFixed(2));
+                    // Clear payment input
+                    $("#payment-amount").val("");
+                    // Update current_cart balance
+                    current_cart.balance = data.new_balance;
+                }
+            },
+            error: (error) => {
+                console.log("Payment error:", error);
+                let errorMsg = "Payment failed";
+                try {
+                    const response = JSON.parse(error.responseText);
+                    if (response.error) {
+                        errorMsg = response.error;
+                    }
+                } catch (e) {
+                    errorMsg = "Network error or server issue";
+                }
+                showNotification(errorMsg, true);
+            }
+        });
+    });
+
+    // Pay full balance functionality
+    $("#pay-balance-btn").click(function() {
+        const cardNumber = (current_cart.card_number || "").trim();
+        const currentBalance = parseFloat(current_cart.balance || 0);
+
+        if (!cardNumber) {
+            showNotification("Please scan a card first", true);
+            return;
+        }
+
+        if (currentBalance <= 0) {
+            showNotification("Balance is already zero or negative", true);
+            return;
+        }
+
+        // Confirm payment
+        if (!confirm(`Pay full balance of $${currentBalance.toFixed(2)}?`)) {
+            return;
+        }
+
+        $.ajax({
+            url: "add_payment",
+            type: "POST",
+            dataType: "json",
+            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
+            data: JSON.stringify({ 'card_number': cardNumber, 'payment_amount': currentBalance }),
+            success: (data) => {
+                if (data.error) {
+                    showNotification("Payment error: " + data.error, true);
+                } else {
+                    showNotification(`Full balance paid! Balance: $${data.old_balance} → $${data.new_balance}`);
+                    // Update the balance display with proper formatting
+                    $("#card-balance").text(parseFloat(data.new_balance).toFixed(2));
+                    $("#full-balance-amount").text(parseFloat(data.new_balance).toFixed(2));
+                    // Clear payment input
+                    $("#payment-amount").val("");
+                    // Update current_cart balance
+                    current_cart.balance = data.new_balance;
+                }
+            },
+            error: (error) => {
+                console.log("Payment error:", error);
+                let errorMsg = "Payment failed";
+                try {
+                    const response = JSON.parse(error.responseText);
+                    if (response.error) {
+                        errorMsg = response.error;
+                    }
+                } catch (e) {
+                    errorMsg = "Network error or server issue";
+                }
+                showNotification(errorMsg, true);
+            }
+        });
+    });
+
+    // Cosntantly refocus the hidden text input for scanning cards (less aggressive)
     let inputTimer;
     function focusHiddenInput() {
         ensureInputFocus();
     }
-    // More frequent focus checks for better responsiveness
-    setInterval(focusHiddenInput, 200);
+    // Less frequent focus checks to avoid interfering with other inputs
+    setInterval(focusHiddenInput, 1000);
     focusHiddenInput();
 
     // Ensure focus is restored when window regains focus
@@ -405,12 +572,12 @@ $(document).ready(function() {
         ensureInputFocus();
     });
 
-    // Set the cart's card number if we get 8 or 14 characters
+    // Set the cart's card number if we get a reasonable card number length
     $("#hidden-input").on("input", function() {
         clearTimeout(inputTimer);
         inputTimer = setTimeout(() => {
             let inputValue = $(this).val().trim();
-            if (inputValue.length === 8 || inputValue.length === 14) {
+            if (inputValue.length >= 4 && inputValue.length <= 20) {
         
                 // Let the API know we got a valid card number
                 $.ajax({
