@@ -52,7 +52,6 @@ class Cart(models.Model):
 
         completed_text = "Completed " if self.completion_status == "complete" else "[%s] " % (self.completion_status)
 
-        # The cart can be None, need to lint this
         card_number = "[No Card]" if self.card is None else self.card.card_number
         user_name = "No User" if self.user is None else self.user.username
 
@@ -60,6 +59,15 @@ class Cart(models.Model):
         cart_items = [item.product.name for item in list(CartItem.objects.filter(cart=self, removed=False))]
         
         return ("(%s) %s (user: %s), created: %s, %s%s, status: %s, Items: %s") % (self.id, card_number, user_name, completed_text, nice_time_format(self.datetime_completed), nice_time_format(self.datetime_created), self.completion_status, cart_items)
+
+class Payment(models.Model):
+    card = models.ForeignKey(Card, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    datetime_created = models.DateTimeField("Date Paid", auto_now_add=True)
+    note = models.CharField(max_length=256, default='', blank=True)
+
+    def __str__(self):
+        return ("(%s) Card %s, -$%s, paid: %s") % (self.id, self.card.card_number, self.amount, nice_time_format(self.datetime_created))
 
 class CartItem(models.Model):
     cart = models.ForeignKey(Cart, on_delete=models.CASCADE)

@@ -7,7 +7,7 @@ import json
 import csv
 from io import StringIO
 from decimal import Decimal
-from .models import Product, Cart, CartItem, Card
+from .models import Product, Cart, CartItem, Card, Payment
 
 def index(request):
     product_list = Product.objects.filter(enabled=True).order_by('ordering_priority')
@@ -231,9 +231,10 @@ def add_payment(request):
             # Reduce card balance (allow negative balances)
             old_balance = card.balance
             card.balance -= payment_amount
-            
             card.save()
-            
+
+            Payment.objects.create(card=card, amount=payment_amount)
+
             return JsonResponse({
                 'success': True,
                 'new_balance': float(card.balance),

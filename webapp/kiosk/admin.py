@@ -1,21 +1,85 @@
 from django.contrib import admin
 from django.urls import reverse, path
 from django.utils.html import format_html
-from django.shortcuts import render, redirect
+from django.shortcuts import render
 from django.http import HttpResponse
-from django.db.models import Sum, Count
+from django.utils import timezone
 from collections import defaultdict
 import csv
 from io import StringIO
-from .models import Product, Card, Cart, CartItem
+from .models import Product, Card, Cart, CartItem, Payment
 
 class ProductAdmin(admin.ModelAdmin):
     list_display = ('id', 'name', 'price', 'enabled', 'notes', 'discount_text', 'thumbnail_file', 'ordering_priority')
 admin.site.register(Product, ProductAdmin)
 
+class PaymentInline(admin.TabularInline):
+    model = Payment
+    extra = 0
+    readonly_fields = ('amount', 'datetime_created', 'note')
+    fields = ('amount', 'datetime_created', 'note')
+    ordering = ('-datetime_created',)
+    can_delete = False
+    verbose_name_plural = 'Payment History'
+
+class CartInline(admin.TabularInline):
+    model = Cart
+    extra = 0
+    readonly_fields = ('id', 'cart_items_summary', 'total', 'completion_status', 'datetime_created', 'datetime_completed')
+    fields = ('id', 'cart_items_summary', 'total', 'completion_status', 'datetime_created', 'datetime_completed')
+    ordering = ('-datetime_created',)
+    can_delete = False
+    verbose_name_plural = 'Purchase History'
+
+    def cart_items_summary(self, obj):
+        items = CartItem.objects.filter(cart=obj, removed=False)
+        return ', '.join(item.product.name for item in items) or '—'
+    cart_items_summary.short_description = 'Items'
+
+    def total(self, obj):
+        return '$%s' % sum(item.price for item in CartItem.objects.filter(cart=obj, removed=False))
+    total.short_description = 'Total'
+
 class CardAdmin(admin.ModelAdmin):
-    list_display = ('id', 'card_number', 'alias', 'balance', 'alias_required', 'datetime_created', 'last_scanned')
+    list_display = ('id', 'card_number', 'alias', 'balance', 'alias_required', 'datetime_created', 'last_scanned', 'last_billed_date')
+    inlines = [CartInline, PaymentInline]
+    actions = ['export_balances_for_billing']
+
+    def export_balances_for_billing(self, request, queryset):
+        """Export selected cards' balances for billing and stamp last_billed_date"""
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(['Card Number', 'Alias', 'Balance', 'Last Billed'])
+
+        now = timezone.now()
+        for card in queryset:
+            writer.writerow([
+                card.card_number,
+                card.alias,
+                card.balance,
+                now.strftime("%Y-%m-%d"),
+            ])
+
+        queryset.update(last_billed_date=now)
+
+        response = HttpResponse(output.getvalue(), content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="nibblepay_billing.csv"'
+        return response
+    export_balances_for_billing.short_description = "Export balances for billing"
+
 admin.site.register(Card, CardAdmin)
+
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ('id', 'card_link', 'amount', 'datetime_created', 'note')
+    list_filter = ('datetime_created',)
+    readonly_fields = ('card', 'amount', 'datetime_created')
+
+    def card_link(self, obj):
+        link = reverse("admin:kiosk_card_change", args=[obj.card.id])
+        return format_html('<a href="{}">{}</a>', link, obj.card.card_number)
+    card_link.short_description = 'Card'
+
+admin.site.register(Payment, PaymentAdmin)
 
 class CartAdmin(admin.ModelAdmin):
     list_display = ('id', 'card_number', 'user_name', 'datetime_created', 'datetime_completed', 'sold', 'completion_status', 'total', 'items')
@@ -182,5 +246,6 @@ class KioskAdminSite(admin.AdminSite):
 admin_site = KioskAdminSite(name='kioskadmin')
 admin_site.register(Product, ProductAdmin)
 admin_site.register(Card, CardAdmin)
+admin_site.register(Payment, PaymentAdmin)
 admin_site.register(Cart, CartAdmin)
 admin_site.register(CartItem, CartItemAdmin)
