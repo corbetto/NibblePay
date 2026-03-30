@@ -109,7 +109,7 @@ def card_scanned(request):
             if "card_number" not in request_data or not request_data['card_number']:
                 return JsonResponse({'error': 'Card number required'}, status=400)
 
-            # If there is no cart_id set yet we are going to need one, otherwise use whet we were given
+            # If there is no cart_id set yet we are going to need one, otherwise use what we were given
             if "cart_id" not in request_data or request_data['cart_id'] == -1:
                 cart = Cart()
                 cart.save()
@@ -191,54 +191,10 @@ def export_data(request):
             
             # Create HTTP response
             response = HttpResponse(output.getvalue(), content_type='text/csv')
-            response['Content-Disposition'] = 'attachment; filename="cleanpay_export.csv"'
+            response['Content-Disposition'] = 'attachment; filename="nibblepay_export.csv"'
             
             # After successful export, mark carts as billed (don't delete)
             carts.update(billed=True)
-            
-            return response
-            
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    
-    return JsonResponse({'error': 'POST request required'}, status=400)
-
-
-def export_full_db(request):
-    """Export entire database to CSV (all transactions, no deletion)"""
-    if request.method == 'POST':
-        try:
-            # Get all carts with their items (all statuses)
-            carts = Cart.objects.all().select_related('card', 'user')
-            
-            if not carts.exists():
-                return JsonResponse({'error': 'No transactions in database'}, status=400)
-            
-            # Create CSV response
-            output = StringIO()
-            writer = csv.writer(output)
-            
-            # Write header
-            writer.writerow(['Transaction ID', 'Card Number', 'User', 'Product Name', 'Price', 'Status', 'Date Created', 'Date Completed'])
-            
-            # Write transaction data
-            for cart in carts:
-                cart_items = CartItem.objects.filter(cart=cart, removed=False)
-                for item in cart_items:
-                    writer.writerow([
-                        cart.id,
-                        cart.card.card_number if cart.card else 'No Card',
-                        cart.user.username if cart.user else '',
-                        item.product.name,
-                        item.price,
-                        cart.completion_status,
-                        cart.datetime_created.strftime("%Y-%m-%d %H:%M:%S"),
-                        cart.datetime_completed.strftime("%Y-%m-%d %H:%M:%S") if cart.datetime_completed else ''
-                    ])
-            
-            # Create HTTP response (no deletion)
-            response = HttpResponse(output.getvalue(), content_type='text/csv')
-            response['Content-Disposition'] = 'attachment; filename="cleanpay_full_export.csv"'
             
             return response
             
@@ -262,7 +218,7 @@ def add_payment(request):
             
             try:
                 payment_amount = Decimal(str(payment_amount))
-            except:
+            except (ValueError, ArithmeticError):
                 return JsonResponse({'error': 'Invalid payment amount'}, status=400)
             
             # Get or create card

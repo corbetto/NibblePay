@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CleanPay</title>
+    <title>NibblePay</title>
     <link href="{% static 'css/dist/styles.css' %}" rel="stylesheet">
     <link href="{% static 'kiosk/baronpay.css' %}" rel="stylesheet">
     <script src="{% static 'kiosk/jquery-3.6.0.min.js' %}"></script>
@@ -46,7 +46,7 @@
         <!-- Products Section -->
         <div class="flex-1 p-8">
             <div class="max-w-6xl mx-auto">
-                <h1 class="text-4xl font-bold text-white text-center mb-8">CleanPay</h1>
+                <h1 class="text-4xl font-bold text-white text-center mb-8">NibblePay</h1>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="product-list">
                     {% for product in product_list %}
                     <div class="product-card bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:scale-105 overflow-hidden relative" data-product-id="{{ product.id }}">

@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -ri cleanpay c:/Users/corbe/OneDrive/Documents/coding/BaronPay-main/webapp/ --include=*.py --include=*.js --include=*.html --include=*.css --include=*.md --include=*.txt)"
+    ]
+  }
+}

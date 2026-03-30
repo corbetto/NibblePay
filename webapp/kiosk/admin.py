@@ -5,7 +5,6 @@ from django.shortcuts import render, redirect
 from django.http import HttpResponse
 from django.db.models import Sum, Count
 from collections import defaultdict
-from datetime import datetime
 import csv
 from io import StringIO
 from .models import Product, Card, Cart, CartItem
@@ -65,7 +64,7 @@ class CartAdmin(admin.ModelAdmin):
                 ])
         
         response = HttpResponse(output.getvalue(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="cleanpay_selected_export.csv"'
+        response['Content-Disposition'] = 'attachment; filename="nibblepay_selected_export.csv"'
         return response
     export_selected_transactions.short_description = "Export selected transactions to CSV"
     
@@ -91,7 +90,7 @@ class CartAdmin(admin.ModelAdmin):
                 ])
         
         response = HttpResponse(output.getvalue(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="cleanpay_full_export.csv"'
+        response['Content-Disposition'] = 'attachment; filename="nibblepay_full_export.csv"'
         return response
     export_full_database.short_description = "Export entire database to CSV"
 admin.site.register(Cart, CartAdmin)
@@ -116,9 +115,9 @@ admin.site.register(CartItem, CartItemAdmin)
 
 # Custom Admin Views
 class KioskAdminSite(admin.AdminSite):
-    site_header = 'CleanPay Administration'
-    site_title = 'CleanPay Admin'
-    index_title = 'CleanPay Admin'
+    site_header = 'NibblePay Administration'
+    site_title = 'NibblePay Admin'
+    index_title = 'NibblePay Admin'
 
     def get_urls(self):
         urls = super().get_urls()

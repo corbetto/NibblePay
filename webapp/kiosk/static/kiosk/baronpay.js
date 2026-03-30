@@ -228,7 +228,7 @@ function exportData() {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'cleanpay_export.csv';
+            a.download = 'nibblepay_export.csv';
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
@@ -362,40 +362,7 @@ $(document).ready(function() {
 
     // Export data
     $("#export-btn").click(function() {
-        $.ajax({
-            url: "export_data",
-            type: "POST",
-            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
-            success: (data) => {
-                showNotification("Export started. Download will begin.");
-                // Trigger download via fetch
-                fetch("export_data", {
-                    method: "POST",
-                    headers: {
-                        "X-CSRFToken": getCookie("csrftoken"),
-                        "X-Requested-With": "XMLHttpRequest"
-                    }
-                })
-                .then(response => response.blob())
-                .then(blob => {
-                    const a = document.createElement('a');
-                    const url = window.URL.createObjectURL(blob);
-                    a.href = url;
-                    a.download = 'cleanpay_export.csv';
-                    document.body.appendChild(a);
-                    a.click();
-                    window.URL.revokeObjectURL(url);
-                    document.body.removeChild(a);
-                    // Reset cart after export
-                    current_cart = createEmptyCart();
-                    updateCart(current_cart);
-                    ensureInputFocus();
-                });
-            },
-            error: (error) => {
-                showNotification("Export failed", true);
-            }
-        });
+        exportData();
     });
 
     // Finish the checkout
@@ -487,7 +454,6 @@ $(document).ready(function() {
                 }
             },
             error: (error) => {
-                console.log("Payment error:", error);
                 let errorMsg = "Payment failed";
                 try {
                     const response = JSON.parse(error.responseText);
@@ -543,7 +509,6 @@ $(document).ready(function() {
                 }
             },
             error: (error) => {
-                console.log("Payment error:", error);
                 let errorMsg = "Payment failed";
                 try {
                     const response = JSON.parse(error.responseText);
@@ -558,14 +523,11 @@ $(document).ready(function() {
         });
     });
 
-    // Cosntantly refocus the hidden text input for scanning cards (less aggressive)
+    // Constantly refocus the hidden text input for scanning cards (less aggressive)
     let inputTimer;
-    function focusHiddenInput() {
-        ensureInputFocus();
-    }
     // Less frequent focus checks to avoid interfering with other inputs
-    setInterval(focusHiddenInput, 1000);
-    focusHiddenInput();
+    setInterval(ensureInputFocus, 1000);
+    ensureInputFocus();
 
     // Ensure focus is restored when window regains focus
     $(window).on('focus', function() {

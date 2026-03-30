@@ -56,7 +56,7 @@ class Cart(models.Model):
         card_number = "[No Card]" if self.card is None else self.card.card_number
         user_name = "No User" if self.user is None else self.user.username
 
-        # Get a list of items assocaited with this cart
+        # Get a list of items associated with this cart
         cart_items = [item.product.name for item in list(CartItem.objects.filter(cart=self, removed=False))]
         
         return ("(%s) %s (user: %s), created: %s, %s%s, status: %s, Items: %s") % (self.id, card_number, user_name, completed_text, nice_time_format(self.datetime_completed), nice_time_format(self.datetime_created), self.completion_status, cart_items)
