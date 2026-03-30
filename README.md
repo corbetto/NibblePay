@@ -12,7 +12,6 @@ A self-service point-of-sale kiosk web application built with Django. Designed f
 - Python 3.8+
 - Django 5.2+
 - django-tailwind
-- (Optional) Pillow if you add image upload features
 
 Install dependencies:
 
