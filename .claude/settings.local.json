@@ -1,7 +1,12 @@
 {
   "permissions": {
     "allow": [
-      "Bash(grep -ri cleanpay c:/Users/corbe/OneDrive/Documents/coding/BaronPay-main/webapp/ --include=*.py --include=*.js --include=*.html --include=*.css --include=*.md --include=*.txt)"
+      "Bash(grep -ri cleanpay c:/Users/corbe/OneDrive/Documents/coding/BaronPay-main/webapp/ --include=*.py --include=*.js --include=*.html --include=*.css --include=*.md --include=*.txt)",
+      "Bash(python manage.py migrate kiosk)",
+      "Bash(python manage.py check)",
+      "Bash(ls -la /c/Users/corbe/OneDrive/Documents/coding/BaronPay-main/.env*)",
+      "Bash(grep -r theme /c/Users/corbe/OneDrive/Documents/coding/BaronPay-main/webapp --include=*.py --include=*.html)",
+      "Bash(powershell -Command \"Remove-Item ''C:\\\\Users\\\\corbe\\\\OneDrive\\\\Documents\\\\coding\\\\BaronPay-main\\\\webapp\\\\kiosk\\\\static\\\\kiosk\\\\bootstrap.bundle.min.js'', ''C:\\\\Users\\\\corbe\\\\OneDrive\\\\Documents\\\\coding\\\\BaronPay-main\\\\webapp\\\\kiosk\\\\static\\\\kiosk\\\\bootstrap.min.css'', ''C:\\\\Users\\\\corbe\\\\OneDrive\\\\Documents\\\\coding\\\\BaronPay-main\\\\webapp\\\\theme\\\\templates\\\\base.html'' -Force\")"
     ]
   }
 }

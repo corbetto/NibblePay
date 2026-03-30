@@ -1,43 +1,28 @@
 # NibblePay
 
-![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)
-![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)
-![Django](https://img.shields.io/badge/django-5.x-green.svg)
+![Version](https://img.shields.io/badge/version-1.0-blue.svg)
+![Python](https://img.shields.io/badge/python-3.11-blue.svg)
+![Django](https://img.shields.io/badge/django-5.2-green.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 A self-service point-of-sale kiosk web application built with Django. Designed for touchless checkout using RFID card readers configured as USB HID devices. Data is stored locally in SQLite with admin access via Django admin.
 
 ## Dependencies
 
-- Python 3.8+
-- Django 5.2+
+- Python 3.11
+- Django 5.2
 - django-tailwind
 
-Install dependencies:
+## Setup
 
-```bash
-pip install -r requirements.txt
-```
+1. Clone the repository:
 
-## Setup and Run
-
-1. Clone repository and enter project:
-
-```bash
+```powershell
 git clone <repo_url>
-cd BaronPay-main
+cd NibblePay
 ```
 
-2. Create and activate virtual environment:
-
-macOS/Linux:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
-
-Windows (PowerShell):
+2. Create and activate a virtual environment:
 
 ```powershell
 python -m venv .venv
@@ -46,85 +31,87 @@ python -m venv .venv
 
 3. Install dependencies:
 
-```bash
+```powershell
 pip install -r requirements.txt
 ```
 
-4. Enter Django folder:
+4. Enter the Django project folder:
 
-```bash
+```powershell
 cd webapp
 ```
 
 5. Apply migrations:
 
-```bash
+```powershell
 python manage.py migrate
 ```
 
-If this is the first time after the model change, run:
+6. Create a superuser for admin access:
 
-```bash
-python manage.py makemigrations kiosk
-python manage.py migrate
-```
-
-6. Create superuser:
-
-```bash
+```powershell
 python manage.py createsuperuser
 ```
 
-7. Build Tailwind assets (when updating UI classes):
+7. Build Tailwind CSS assets:
 
-```bash
+```powershell
 python manage.py tailwind build
 python manage.py collectstatic --noinput
 ```
 
-8. Start development server:
+8. Start the development server:
 
-```bash
+```powershell
 python manage.py runserver
 ```
 
-9. Open in browser:
+Open in browser:
 
 - Kiosk: `http://127.0.0.1:8000/`
 - Admin: `http://127.0.0.1:8000/admin/`
 
-## Optional Demo Data
+## Demo Data
 
-```bash
+Populate the database with sample products and sales data for testing:
+
+```powershell
 python manage.py populate_products
 python manage.py populate_sales_data
 ```
 
-## Data Export
+## Admin Panel
 
-### Via Kiosk UI (One-Click Export)
-- Click the export button on the kiosk page
-- **Important**: This exports only *completed* transactions and **deletes them from the database**
-- CSV includes: `Transaction ID`, `Card Number`, `User`, `Product Name`, `Price`, `Date Created`, `Date Completed`
+Access the admin panel at `http://127.0.0.1:8000/admin/`.
 
-### Via Admin Panel
-Navigate to `http://127.0.0.1:8000/admin/` and go to **Transactions**:
+### Billing Export
+Go to **Cards**, select the cards to bill, and choose **"Export balances for billing"** from the Actions dropdown. Downloads a CSV with each card's number, alias, and current balance. Each exported card is stamped with today's date as `last_billed_date`.
 
-1. **Export Selected**: Select specific carts and choose "Export selected transactions to CSV"
-2. **Export Full Database**: Choose "Export entire database to CSV" (exports all transactions regardless of status, does **not** delete)
+### Transaction Export
+Go to **Carts** and use one of the two Actions:
+- **Export selected transactions to CSV** — exports only the selected carts
+- **Export entire database to CSV** — exports all transactions regardless of status
 
-Both generate CSV files with complete transaction history linked to Users.
+### Payment History
+Go to **Payments** to see a full log of all payments made against cards, including amount, date, and optional notes.
 
-## Useful Notes
+### Card History
+Open any card record to see its full **Purchase History** and **Payment History** inline.
 
-- Checkout button remains disabled until a card scans and attaches to cart.
-- The cart can optionally be linked to a Django user via `user_id` in the API payload. All exports include user information.
+### Daily Sales Summary
+Available from the admin home page — shows sales grouped by day with per-product counts and revenue.
+
+## Notes
+
+- The checkout button is disabled until a card has been scanned.
 - Set `DEBUG = False` and configure `ALLOWED_HOSTS` before production deployment.
+- The secret key in `settings.py` should be moved to an environment variable before production.
 - Database file is `webapp/db.sqlite3`.
 
 ## Key Files
 
-- `kiosk/templates/kiosk/index.html` - main kiosk UI
-- `kiosk/static/kiosk/baronpay.js` - cart logic + card input + checkout flow
-- `kiosk/views.py` - API endpoints and backend logic
-- `kiosk/models.py` - products, card, cart, cart item models
+- `kiosk/models.py` — Product, Card, Cart, CartItem, Payment models
+- `kiosk/views.py` — API endpoints and backend logic
+- `kiosk/admin.py` — admin configuration, billing export, daily sales view
+- `kiosk/templates/kiosk/index.html` — main kiosk UI
+- `kiosk/static/kiosk/baronpay.js` — cart logic, card input, checkout flow
