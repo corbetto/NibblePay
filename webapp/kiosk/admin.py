@@ -41,9 +41,17 @@ class CartInline(admin.TabularInline):
     total.short_description = 'Total'
 
 class CardAdmin(admin.ModelAdmin):
-    list_display = ('id', 'card_number', 'alias', 'balance', 'alias_required', 'datetime_created', 'last_scanned', 'last_billed_date')
+    list_display = ('id', 'card_number', 'alias', 'balance_display', 'alias_required', 'datetime_created', 'last_scanned', 'last_billed_date')
     inlines = [CartInline, PaymentInline]
     actions = ['export_balances_for_billing']
+
+    def balance_display(self, obj):
+        """Show the balance the way the kiosk does: red and negative when owing"""
+        colour = '#dc2626' if obj.display_balance < 0 else '#16a34a'
+        return format_html('<span style="color: {}; font-weight: 600;">{}</span>', colour, obj.formatted_balance)
+    balance_display.short_description = 'Balance'
+    # Sorting follows the displayed sign, so the biggest debts sort to the top
+    balance_display.admin_order_field = '-balance'
 
     def export_balances_for_billing(self, request, queryset):
         """Export selected cards' balances for billing and stamp last_billed_date"""
@@ -56,7 +64,8 @@ class CardAdmin(admin.ModelAdmin):
             writer.writerow([
                 card.card_number,
                 card.alias,
-                card.balance,
+                # Negative means the cardholder owes this much, matching the kiosk
+                card.display_balance,
                 now.strftime("%Y-%m-%d"),
             ])
 

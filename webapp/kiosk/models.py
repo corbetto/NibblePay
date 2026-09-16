@@ -36,9 +36,25 @@ class Card(models.Model):
     balance = models.DecimalField(max_digits=8, decimal_places=2, default=0.00)
     last_billed_date = models.DateTimeField("Last Billed", blank=True, null=True)
 
+    @property
+    def display_balance(self):
+        """Balance from the cardholder's point of view: negative when money is owed.
+
+        The stored `balance` field counts up as items are bought, so it is the
+        amount owed. Everything shown to a person - kiosk and admin alike -
+        flips that sign so a debt reads as negative and credit as positive.
+        """
+        return -self.balance
+
+    @property
+    def formatted_balance(self):
+        """display_balance as currency, e.g. '-$12.50' owing or '$7.25' in credit"""
+        amount = self.display_balance
+        return "%s$%s" % ("-" if amount < 0 else "", abs(amount))
+
     def __str__(self):
         alias_text = "" if self.alias == "" else " '%s'" % (self.alias)
-        return ("(%s) %s%s, balance: $%s, created: %s, last_scanned: %s") % (self.id, self.card_number, alias_text, self.balance, nice_time_format(self.datetime_created), nice_time_format(self.last_scanned))
+        return ("(%s) %s%s, balance: %s, created: %s, last_scanned: %s") % (self.id, self.card_number, alias_text, self.formatted_balance, nice_time_format(self.datetime_created), nice_time_format(self.last_scanned))
 
 class Cart(models.Model):
     card = models.ForeignKey(Card, on_delete=models.CASCADE, blank=True, null=True)

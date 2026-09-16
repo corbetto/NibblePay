@@ -152,6 +152,25 @@ function ensureInputFocus() {
     }, 10);
 }
 
+// The card stores how much is owed, so flip the sign for the customer's view:
+// items bought push the displayed balance negative, payments push it positive.
+function formatBalance(owed) {
+    const displayed = -parseFloat(owed || 0);
+    const rounded = displayed <= -0.005 ? displayed : Math.max(displayed, 0);
+    return (rounded < 0 ? "-$" : "$") + Math.abs(rounded).toFixed(2);
+}
+
+// Paint the card balance red when money is owed, green when the card is in credit
+function renderCardBalance(owed) {
+    const owedAmount = parseFloat(owed || 0);
+    $("#card-balance")
+        .text(formatBalance(owedAmount))
+        .removeClass("balance-negative balance-positive")
+        .addClass(owedAmount >= 0.005 ? "balance-negative" : "balance-positive");
+    // The pay button settles what is owed, so it never offers a negative amount
+    $("#full-balance-amount").text(Math.max(owedAmount, 0).toFixed(2));
+}
+
 // Re-render the cart and checkout information
 function updateCart(current_cart) {
     let cart_list = "";
@@ -172,14 +191,11 @@ function updateCart(current_cart) {
     if (current_cart.card_number !== "") {
         $("#balance-display").show();
         $("#payment-section").show();
-        const balance = parseFloat(current_cart.balance || 0);
-        $("#card-balance").text(balance.toFixed(2));
-        $("#full-balance-amount").text(balance.toFixed(2));
+        renderCardBalance(current_cart.balance);
     } else {
         $("#balance-display").hide();
         $("#payment-section").hide();
-        $("#card-balance").text("0.00");
-        $("#full-balance-amount").text("0.00");
+        renderCardBalance(0);
         $("#payment-amount").val("");
     }
 
@@ -443,10 +459,9 @@ $(document).ready(function() {
                 if (data.error) {
                     showNotification("Payment error: " + data.error, true);
                 } else {
-                    showNotification(`Payment of $${data.payment_applied} applied! Balance: $${data.old_balance || '0.00'} → $${data.new_balance}`);
+                    showNotification(`Payment of $${data.payment_applied} applied! Balance: ${formatBalance(data.old_balance)} → ${formatBalance(data.new_balance)}`);
                     // Update the balance display with proper formatting
-                    $("#card-balance").text(parseFloat(data.new_balance).toFixed(2));
-                    $("#full-balance-amount").text(parseFloat(data.new_balance).toFixed(2));
+                    renderCardBalance(data.new_balance);
                     // Clear payment input
                     $("#payment-amount").val("");
                     // Update current_cart balance
@@ -479,7 +494,7 @@ $(document).ready(function() {
         }
 
         if (currentBalance <= 0) {
-            showNotification("Balance is already zero or negative", true);
+            showNotification("Nothing owed on this card", true);
             return;
         }
 
@@ -498,10 +513,9 @@ $(document).ready(function() {
                 if (data.error) {
                     showNotification("Payment error: " + data.error, true);
                 } else {
-                    showNotification(`Full balance paid! Balance: $${data.old_balance} → $${data.new_balance}`);
+                    showNotification(`Full balance paid! Balance: ${formatBalance(data.old_balance)} → ${formatBalance(data.new_balance)}`);
                     // Update the balance display with proper formatting
-                    $("#card-balance").text(parseFloat(data.new_balance).toFixed(2));
-                    $("#full-balance-amount").text(parseFloat(data.new_balance).toFixed(2));
+                    renderCardBalance(data.new_balance);
                     // Clear payment input
                     $("#payment-amount").val("");
                     // Update current_cart balance
