@@ -3,3 +3,4 @@ __pycache__
 webapp/*.sqlite3
 webapp/staticfiles
 webapp/backups
+.claude
