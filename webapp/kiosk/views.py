@@ -2,12 +2,11 @@ from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 from django.contrib.auth import get_user_model
-from django.views.decorators.csrf import csrf_exempt
 import json
 import csv
 from io import StringIO
 from decimal import Decimal
-from .models import Product, Cart, CartItem, Card, Payment
+from .models import Product, Cart, CartItem, Card, KioskSettings
 
 def index(request):
     product_list = Product.objects.filter(enabled=True).order_by('ordering_priority')
@@ -121,6 +120,14 @@ def card_scanned(request):
             # If this is the first time seeing this card number create it
             card, created = Card.objects.get_or_create(card_number=request_data['card_number'])
 
+            # Decide whether this cardholder should be asked to identify themselves
+            kiosk_settings = KioskSettings.load()
+            if not card.alias:
+                if created and kiosk_settings.prompt_new_cards:
+                    card.alias_required = True
+                elif not created and kiosk_settings.prompt_missing_alias:
+                    card.alias_required = True
+
             # Update the scanned field for this card
             card.last_scanned = timezone.now()
             card.save()
@@ -133,9 +140,39 @@ def card_scanned(request):
                     cart.user = user
             cart.save()
 
-            return JsonResponse(get_cart_content(cart.id))
+            response = get_cart_content(cart.id)
+            if card.alias_required:
+                response['prompt_required'] = True
+                response['prompt_question'] = kiosk_settings.prompt_question
+                response['card_id'] = card.id
+
+            return JsonResponse(response)
         except (json.JSONDecodeError, KeyError, ValueError) as e:
             return JsonResponse({'error': 'Invalid request data'}, status=400)
+
+def submit_card_prompt(request):
+    """Store the answer a cardholder typed into the prompt as their card alias"""
+    if request.method == 'POST':
+        try:
+            request_data = json.load(request)
+
+            card = Card.objects.filter(pk=request_data['card_id']).first()
+            if not card:
+                return JsonResponse({'error': 'Card not found'}, status=404)
+
+            answer = str(request_data['answer']).strip()
+            if not answer:
+                return JsonResponse({'error': 'An answer is required'}, status=400)
+
+            card.alias = answer[:64]
+            card.alias_required = False
+            card.save()
+
+            return JsonResponse({'success': True, 'alias': card.alias})
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            return JsonResponse({'error': 'Invalid request data'}, status=400)
+
+    return JsonResponse({'error': 'POST request required'}, status=400)
 
 def finish_cart(request):
     if request.method == 'POST':
@@ -197,50 +234,6 @@ def export_data(request):
             carts.update(billed=True)
             
             return response
-            
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-    
-    return JsonResponse({'error': 'POST request required'}, status=400)
-
-
-@csrf_exempt
-def add_payment(request):
-    """Add payment to a card, reducing its balance"""
-    if request.method == 'POST':
-        try:
-            data = json.loads(request.body)
-            card_number = data.get('card_number')
-            payment_amount = data.get('payment_amount')
-            
-            if not card_number or payment_amount is None:
-                return JsonResponse({'error': 'Card number and payment amount required'}, status=400)
-            
-            try:
-                payment_amount = Decimal(str(payment_amount))
-            except (ValueError, ArithmeticError):
-                return JsonResponse({'error': 'Invalid payment amount'}, status=400)
-            
-            # Get or create card
-            card, created = Card.objects.get_or_create(card_number=card_number)
-            
-            # Check if payment amount is valid
-            if payment_amount <= 0:
-                return JsonResponse({'error': 'Payment amount must be positive'}, status=400)
-            
-            # Reduce card balance (allow negative balances)
-            old_balance = card.balance
-            card.balance -= payment_amount
-            card.save()
-
-            Payment.objects.create(card=card, amount=payment_amount)
-
-            return JsonResponse({
-                'success': True,
-                'new_balance': float(card.balance),
-                'payment_applied': float(payment_amount),
-                'old_balance': float(old_balance)
-            })
             
         except Exception as e:
             return JsonResponse({'error': str(e)}, status=500)

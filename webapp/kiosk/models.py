@@ -56,6 +56,36 @@ class Card(models.Model):
         alias_text = "" if self.alias == "" else " '%s'" % (self.alias)
         return ("(%s) %s%s, balance: %s, created: %s, last_scanned: %s") % (self.id, self.card_number, alias_text, self.formatted_balance, nice_time_format(self.datetime_created), nice_time_format(self.last_scanned))
 
+class KioskSettings(models.Model):
+    """Singleton row of kiosk-wide settings, always at pk=1
+
+    Field names and defaults match BaronPay so the exported database is
+    readable by applications built against that schema.
+    """
+    prompt_question = models.CharField(max_length=256, default='Please enter your name')
+    prompt_new_cards = models.BooleanField(default=False, blank=True)
+    # NibblePay addition. BaronPay has no equivalent, so it is left out of the
+    # BaronPay export rather than widening the meaning of prompt_new_cards.
+    prompt_missing_alias = models.BooleanField(
+        "Prompt cards with no alias", default=False, blank=True,
+        help_text="Also ask already-known cards that have never given an alias")
+
+    class Meta:
+        verbose_name = "Kiosk Settings"
+        verbose_name_plural = "Kiosk Settings"
+
+    def __str__(self):
+        return "Kiosk Settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
 class Cart(models.Model):
     card = models.ForeignKey(Card, on_delete=models.CASCADE, blank=True, null=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, blank=True, null=True)
@@ -75,15 +105,6 @@ class Cart(models.Model):
         cart_items = [item.product.name for item in list(CartItem.objects.filter(cart=self, removed=False))]
         
         return ("(%s) %s (user: %s), created: %s, %s%s, status: %s, Items: %s") % (self.id, card_number, user_name, completed_text, nice_time_format(self.datetime_completed), nice_time_format(self.datetime_created), self.completion_status, cart_items)
-
-class Payment(models.Model):
-    card = models.ForeignKey(Card, on_delete=models.CASCADE)
-    amount = models.DecimalField(max_digits=8, decimal_places=2)
-    datetime_created = models.DateTimeField("Date Paid", auto_now_add=True)
-    note = models.CharField(max_length=256, default='', blank=True)
-
-    def __str__(self):
-        return ("(%s) Card %s, -$%s, paid: %s") % (self.id, self.card.card_number, self.amount, nice_time_format(self.datetime_created))
 
 class CartItem(models.Model):
     cart = models.ForeignKey(Cart, on_delete=models.CASCADE)

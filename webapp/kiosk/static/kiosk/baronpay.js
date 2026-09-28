@@ -136,8 +136,16 @@ function getCookie(name) {
     return cookieValue;
 }
 
+// True while the card identification prompt is on screen
+let promptModalOpen = false;
+
 // Ensure card scanning input stays focused (but don't interfere with other inputs)
 function ensureInputFocus() {
+    // The prompt owns the screen while it is open, don't pull focus away from it
+    if (promptModalOpen) {
+        return;
+    }
+
     const hiddenInput = $("#hidden-input");
     const activeElement = document.activeElement;
     
@@ -153,7 +161,7 @@ function ensureInputFocus() {
 }
 
 // The card stores how much is owed, so flip the sign for the customer's view:
-// items bought push the displayed balance negative, payments push it positive.
+// items bought push the displayed balance negative, settling up pushes it positive.
 function formatBalance(owed) {
     const displayed = -parseFloat(owed || 0);
     const rounded = displayed <= -0.005 ? displayed : Math.max(displayed, 0);
@@ -167,8 +175,6 @@ function renderCardBalance(owed) {
         .text(formatBalance(owedAmount))
         .removeClass("balance-negative balance-positive")
         .addClass(owedAmount >= 0.005 ? "balance-negative" : "balance-positive");
-    // The pay button settles what is owed, so it never offers a negative amount
-    $("#full-balance-amount").text(Math.max(owedAmount, 0).toFixed(2));
 }
 
 // Re-render the cart and checkout information
@@ -187,16 +193,13 @@ function updateCart(current_cart) {
                  .html("Checkout");
     }
 
-    // Show/hide balance and payment section based on card scan
+    // Show/hide the balance based on card scan
     if (current_cart.card_number !== "") {
         $("#balance-display").show();
-        $("#payment-section").show();
         renderCardBalance(current_cart.balance);
     } else {
         $("#balance-display").hide();
-        $("#payment-section").hide();
         renderCardBalance(0);
-        $("#payment-amount").val("");
     }
 
     // Show items in the cart
@@ -302,7 +305,6 @@ window.addEventListener("resize", adjustH5FontSize);
 $(document).ready(function() {
     // Initialize
     var current_cart = createEmptyCart();
-
 
     // Add item to cart
     $("#product-list").on("click", ".product-card", function() {
@@ -434,109 +436,6 @@ $(document).ready(function() {
         exportData();
     });
 
-    // Payment functionality
-    $("#payment-btn").click(function() {
-        const paymentAmount = parseFloat($("#payment-amount").val());
-        const cardNumber = (current_cart.card_number || "").trim();
-
-        if (!cardNumber) {
-            showNotification("Please scan a card first", true);
-            return;
-        }
-
-        if (!paymentAmount || paymentAmount <= 0) {
-            showNotification("Please enter a valid payment amount", true);
-            return;
-        }
-
-        $.ajax({
-            url: "add_payment",
-            type: "POST",
-            dataType: "json",
-            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
-            data: JSON.stringify({ 'card_number': cardNumber, 'payment_amount': paymentAmount }),
-            success: (data) => {
-                if (data.error) {
-                    showNotification("Payment error: " + data.error, true);
-                } else {
-                    showNotification(`Payment of $${data.payment_applied} applied! Balance: ${formatBalance(data.old_balance)} → ${formatBalance(data.new_balance)}`);
-                    // Update the balance display with proper formatting
-                    renderCardBalance(data.new_balance);
-                    // Clear payment input
-                    $("#payment-amount").val("");
-                    // Update current_cart balance
-                    current_cart.balance = data.new_balance;
-                }
-            },
-            error: (error) => {
-                let errorMsg = "Payment failed";
-                try {
-                    const response = JSON.parse(error.responseText);
-                    if (response.error) {
-                        errorMsg = response.error;
-                    }
-                } catch (e) {
-                    errorMsg = "Network error or server issue";
-                }
-                showNotification(errorMsg, true);
-            }
-        });
-    });
-
-    // Pay full balance functionality
-    $("#pay-balance-btn").click(function() {
-        const cardNumber = (current_cart.card_number || "").trim();
-        const currentBalance = parseFloat(current_cart.balance || 0);
-
-        if (!cardNumber) {
-            showNotification("Please scan a card first", true);
-            return;
-        }
-
-        if (currentBalance <= 0) {
-            showNotification("Nothing owed on this card", true);
-            return;
-        }
-
-        // Confirm payment
-        if (!confirm(`Pay full balance of $${currentBalance.toFixed(2)}?`)) {
-            return;
-        }
-
-        $.ajax({
-            url: "add_payment",
-            type: "POST",
-            dataType: "json",
-            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
-            data: JSON.stringify({ 'card_number': cardNumber, 'payment_amount': currentBalance }),
-            success: (data) => {
-                if (data.error) {
-                    showNotification("Payment error: " + data.error, true);
-                } else {
-                    showNotification(`Full balance paid! Balance: ${formatBalance(data.old_balance)} → ${formatBalance(data.new_balance)}`);
-                    // Update the balance display with proper formatting
-                    renderCardBalance(data.new_balance);
-                    // Clear payment input
-                    $("#payment-amount").val("");
-                    // Update current_cart balance
-                    current_cart.balance = data.new_balance;
-                }
-            },
-            error: (error) => {
-                let errorMsg = "Payment failed";
-                try {
-                    const response = JSON.parse(error.responseText);
-                    if (response.error) {
-                        errorMsg = response.error;
-                    }
-                } catch (e) {
-                    errorMsg = "Network error or server issue";
-                }
-                showNotification(errorMsg, true);
-            }
-        });
-    });
-
     // Constantly refocus the hidden text input for scanning cards (less aggressive)
     let inputTimer;
     // Less frequent focus checks to avoid interfering with other inputs
@@ -577,6 +476,10 @@ $(document).ready(function() {
                             $(this).val("");
                             // Ensure input stays focused
                             ensureInputFocus();
+
+                            if (data.prompt_required) {
+                                showPromptModal(data.prompt_question, data.card_id);
+                            }
                         }
                     },
                     error: (error) => {
@@ -590,6 +493,78 @@ $(document).ready(function() {
 
             }
         }, 200);
+    });
+
+    // ---- Card identification prompt ----
+
+    function showPromptModal(question, cardId) {
+        promptModalOpen = true;
+        $("#prompt-question-text").text(question || "Please enter your name");
+        $("#prompt-answer").val("");
+        $("#prompt-modal").data("card-id", cardId).fadeIn(200);
+        updatePromptSubmitState();
+    }
+
+    function closePromptModal() {
+        $("#prompt-modal").fadeOut(200, function() {
+            promptModalOpen = false;
+            ensureInputFocus();
+        });
+    }
+
+    // Nothing to submit until they have typed something
+    function updatePromptSubmitState() {
+        $("#prompt-submit").prop("disabled", $("#prompt-answer").val().trim() === "");
+    }
+
+    // On-screen keyboard, the kiosk is touch-only so there is no physical one
+    $("#prompt-modal").on("click", ".osk-key", function() {
+        const key = $(this).data("key");
+        const input = $("#prompt-answer");
+
+        if (key === "backspace") {
+            input.val(input.val().slice(0, -1));
+        } else if (key === "space") {
+            input.val(input.val() + " ");
+        } else if (input.val().length < 64) {
+            // 64 is the alias column width, stop rather than silently truncating later
+            input.val(input.val() + key);
+        }
+
+        updatePromptSubmitState();
+    });
+
+    $("#prompt-submit").click(function() {
+        const answer = $("#prompt-answer").val().trim();
+        if (answer === "") {
+            return;
+        }
+
+        $.ajax({
+            url: "submit_card_prompt",
+            type: "POST",
+            dataType: "json",
+            headers: { "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": getCookie("csrftoken") },
+            data: JSON.stringify({ 'card_id': $("#prompt-modal").data("card-id"), 'answer': answer }),
+            success: (data) => {
+                if (data.error) {
+                    showNotification("Could not save: " + data.error, true);
+                    return;
+                }
+                closePromptModal();
+                showNotification("Thanks, " + data.alias + "!");
+            },
+            error: () => {
+                // Never trap someone at the kiosk because the save failed
+                showNotification("Could not save that, carry on", true);
+                closePromptModal();
+            }
+        });
+    });
+
+    // Skipping leaves alias_required set, so they are asked again next time
+    $("#prompt-skip").click(function() {
+        closePromptModal();
     });
 
 });

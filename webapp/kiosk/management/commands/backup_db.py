@@ -79,11 +79,10 @@ class Command(BaseCommand):
                 raise CommandError('Backup contains no kiosk tables, refusing to report success')
             cards = check.execute('SELECT COUNT(*) FROM kiosk_card').fetchone()[0]
             carts = check.execute('SELECT COUNT(*) FROM kiosk_cart').fetchone()[0]
-            payments = check.execute('SELECT COUNT(*) FROM kiosk_payment').fetchone()[0]
         finally:
             check.close()
 
-        self.stdout.write('Verified: integrity ok, %d cards, %d carts, %d payments' % (cards, carts, payments))
+        self.stdout.write('Verified: integrity ok, %d cards, %d carts' % (cards, carts))
 
     def prune(self, output_dir, keep):
         """Delete the oldest backups, keeping the most recent `keep` of them"""

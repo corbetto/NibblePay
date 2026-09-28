@@ -7,20 +7,11 @@ from django.utils import timezone
 from collections import defaultdict
 import csv
 from io import StringIO
-from .models import Product, Card, Cart, CartItem, Payment
+from .models import Product, Card, Cart, CartItem, KioskSettings
 
 class ProductAdmin(admin.ModelAdmin):
     list_display = ('id', 'name', 'price', 'enabled', 'notes', 'discount_text', 'thumbnail_file', 'ordering_priority')
 admin.site.register(Product, ProductAdmin)
-
-class PaymentInline(admin.TabularInline):
-    model = Payment
-    extra = 0
-    readonly_fields = ('amount', 'datetime_created', 'note')
-    fields = ('amount', 'datetime_created', 'note')
-    ordering = ('-datetime_created',)
-    can_delete = False
-    verbose_name_plural = 'Payment History'
 
 class CartInline(admin.TabularInline):
     model = Cart
@@ -42,7 +33,9 @@ class CartInline(admin.TabularInline):
 
 class CardAdmin(admin.ModelAdmin):
     list_display = ('id', 'card_number', 'alias', 'balance_display', 'alias_required', 'datetime_created', 'last_scanned', 'last_billed_date')
-    inlines = [CartInline, PaymentInline]
+    # Ticking this in the list re-prompts that cardholder on their next scan
+    list_editable = ('alias_required',)
+    inlines = [CartInline]
     actions = ['export_balances_for_billing']
 
     def balance_display(self, obj):
@@ -78,17 +71,16 @@ class CardAdmin(admin.ModelAdmin):
 
 admin.site.register(Card, CardAdmin)
 
-class PaymentAdmin(admin.ModelAdmin):
-    list_display = ('id', 'card_link', 'amount', 'datetime_created', 'note')
-    list_filter = ('datetime_created',)
-    readonly_fields = ('card', 'amount', 'datetime_created')
+class KioskSettingsAdmin(admin.ModelAdmin):
+    list_display = ('prompt_question', 'prompt_new_cards')
 
-    def card_link(self, obj):
-        link = reverse("admin:kiosk_card_change", args=[obj.card.id])
-        return format_html('<a href="{}">{}</a>', link, obj.card.card_number)
-    card_link.short_description = 'Card'
+    def has_add_permission(self, request):
+        # Settings are a single row, edit the existing one rather than adding more
+        return not KioskSettings.objects.exists()
 
-admin.site.register(Payment, PaymentAdmin)
+    def has_delete_permission(self, request, obj=None):
+        return False
+admin.site.register(KioskSettings, KioskSettingsAdmin)
 
 class CartAdmin(admin.ModelAdmin):
     list_display = ('id', 'card_number', 'user_name', 'datetime_created', 'datetime_completed', 'sold', 'completion_status', 'total', 'items')
@@ -255,6 +247,6 @@ class KioskAdminSite(admin.AdminSite):
 admin_site = KioskAdminSite(name='kioskadmin')
 admin_site.register(Product, ProductAdmin)
 admin_site.register(Card, CardAdmin)
-admin_site.register(Payment, PaymentAdmin)
 admin_site.register(Cart, CartAdmin)
 admin_site.register(CartItem, CartItemAdmin)
+admin_site.register(KioskSettings, KioskSettingsAdmin)

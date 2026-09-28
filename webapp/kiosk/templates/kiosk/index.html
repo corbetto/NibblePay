@@ -109,21 +109,69 @@
                         Cancel
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
 
-                <!-- Payment Section -->
-                <div class="space-y-2" id="payment-section" style="display: none;">
-                    <label class="block text-sm font-medium text-gray-700">Payment Amount:</label>
-                    <div class="flex space-x-2">
-                        <input type="number" id="payment-amount" step="0.01" min="0" placeholder="0.00" 
-                               class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                        <button class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors duration-200" id="payment-btn">
-                            Pay Amount
-                        </button>
-                    </div>
-                    <button class="w-full py-2 px-4 bg-green-600 hover:bg-green-700 text-white rounded-md font-medium transition-colors duration-200" id="pay-balance-btn">
-                        Pay Full Balance ($<span id="full-balance-amount">0.00</span>)
-                    </button>
+    <!-- Prompt modal, shown when a card is asked to identify itself -->
+    <div id="prompt-modal">
+        <div class="prompt-backdrop"></div>
+        <div class="prompt-panel">
+            <h2 id="prompt-question-text"></h2>
+            <input type="text" id="prompt-answer" class="prompt-input" autocomplete="off" readonly>
+            <div class="osk-keyboard">
+                <div class="osk-row">
+                    <button type="button" class="osk-key" data-key="1">1</button>
+                    <button type="button" class="osk-key" data-key="2">2</button>
+                    <button type="button" class="osk-key" data-key="3">3</button>
+                    <button type="button" class="osk-key" data-key="4">4</button>
+                    <button type="button" class="osk-key" data-key="5">5</button>
+                    <button type="button" class="osk-key" data-key="6">6</button>
+                    <button type="button" class="osk-key" data-key="7">7</button>
+                    <button type="button" class="osk-key" data-key="8">8</button>
+                    <button type="button" class="osk-key" data-key="9">9</button>
+                    <button type="button" class="osk-key" data-key="0">0</button>
                 </div>
+                <div class="osk-row">
+                    <button type="button" class="osk-key" data-key="Q">Q</button>
+                    <button type="button" class="osk-key" data-key="W">W</button>
+                    <button type="button" class="osk-key" data-key="E">E</button>
+                    <button type="button" class="osk-key" data-key="R">R</button>
+                    <button type="button" class="osk-key" data-key="T">T</button>
+                    <button type="button" class="osk-key" data-key="Y">Y</button>
+                    <button type="button" class="osk-key" data-key="U">U</button>
+                    <button type="button" class="osk-key" data-key="I">I</button>
+                    <button type="button" class="osk-key" data-key="O">O</button>
+                    <button type="button" class="osk-key" data-key="P">P</button>
+                </div>
+                <div class="osk-row">
+                    <button type="button" class="osk-key" data-key="A">A</button>
+                    <button type="button" class="osk-key" data-key="S">S</button>
+                    <button type="button" class="osk-key" data-key="D">D</button>
+                    <button type="button" class="osk-key" data-key="F">F</button>
+                    <button type="button" class="osk-key" data-key="G">G</button>
+                    <button type="button" class="osk-key" data-key="H">H</button>
+                    <button type="button" class="osk-key" data-key="J">J</button>
+                    <button type="button" class="osk-key" data-key="K">K</button>
+                    <button type="button" class="osk-key" data-key="L">L</button>
+                </div>
+                <div class="osk-row">
+                    <button type="button" class="osk-key" data-key="Z">Z</button>
+                    <button type="button" class="osk-key" data-key="X">X</button>
+                    <button type="button" class="osk-key" data-key="C">C</button>
+                    <button type="button" class="osk-key" data-key="V">V</button>
+                    <button type="button" class="osk-key" data-key="B">B</button>
+                    <button type="button" class="osk-key" data-key="N">N</button>
+                    <button type="button" class="osk-key" data-key="M">M</button>
+                    <button type="button" class="osk-key osk-key-wide" data-key="backspace">&#9003;</button>
+                </div>
+                <div class="osk-row">
+                    <button type="button" class="osk-key osk-key-space" data-key="space">Space</button>
+                </div>
+            </div>
+            <div class="prompt-buttons">
+                <button type="button" id="prompt-submit" class="prompt-submit-btn">Submit</button>
+                <button type="button" id="prompt-skip" class="prompt-skip-btn">Skip</button>
             </div>
         </div>
     </div>

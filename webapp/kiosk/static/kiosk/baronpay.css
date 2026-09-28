@@ -75,3 +75,157 @@
 .balance-positive {
     color: #16a34a;
 }
+
+/* ---------------------------------------------------------------
+   Card identification prompt
+
+   Plain CSS rather than Tailwind utilities so this modal deploys
+   without rebuilding the compiled Tailwind bundle.
+   --------------------------------------------------------------- */
+#prompt-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+}
+
+.prompt-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.75);
+}
+
+.prompt-panel {
+    position: relative;
+    max-width: 52rem;
+    margin: 4vh auto 0;
+    padding: 2rem;
+    background: #ffffff;
+    border-radius: 1rem;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    text-align: center;
+}
+
+.prompt-panel h2 {
+    margin: 0 0 1.25rem;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.prompt-input {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    font-size: 2rem;
+    text-align: center;
+    color: #1f2937;
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 0.5rem;
+}
+
+.osk-keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.osk-row {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.osk-key {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 5rem;
+    padding: 1rem 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1f2937;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s ease;
+}
+
+.osk-key:hover {
+    background: #e2e8f0;
+}
+
+/* Touch screens have no hover, so the press itself needs to be visible */
+.osk-key:active {
+    background: #cbd5e1;
+    transform: translateY(1px);
+}
+
+.osk-key-wide {
+    max-width: 8rem;
+    flex-grow: 2;
+}
+
+.osk-key-space {
+    max-width: 24rem;
+    flex-grow: 6;
+}
+
+.prompt-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.prompt-submit-btn,
+.prompt-skip-btn {
+    padding: 0.875rem 3rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #ffffff;
+    border: none;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.prompt-submit-btn {
+    background: #2563eb;
+}
+
+.prompt-submit-btn:hover {
+    background: #1d4ed8;
+}
+
+.prompt-submit-btn:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
+.prompt-skip-btn {
+    background: #64748b;
+}
+
+.prompt-skip-btn:hover {
+    background: #475569;
+}
+
+/* Keep the whole prompt usable on a small or portrait kiosk screen */
+@media (max-width: 640px) {
+    .prompt-panel {
+        margin: 2vh 0.5rem 0;
+        padding: 1rem;
+    }
+
+    .prompt-panel h2 {
+        font-size: 1.5rem;
+    }
+
+    .osk-key {
+        padding: 0.75rem 0;
+        font-size: 1.125rem;
+    }
+}
